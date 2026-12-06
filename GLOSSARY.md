@@ -18,6 +18,18 @@ A `wayfinder` unit: a child **Issue** of a `wayfinder:map` holding a *question* 
 **Triage role**:
 A canonical state-machine label applied to an **Issue** during triage (e.g. `needs-triage`, `ready-for-afk`). Each role maps to a real label string in the **Issue tracker** via `docs/agents/triage-labels.md`.
 
+**Clean question**:
+A `clean-grill` question for a decision whose answer lives only in the user's head. One neutral sentence names the decision and the fact that forces it; the question itself comes from the Clean Language canon, built from the user's own words. It offers no options.
+
+**Menu question**:
+A question that offers a choice among known, enumerable alternatives, with the agent's recommended answer. The default question of `grilling`; in `clean-grill`, the kind asked where the answer lies among such alternatives.
+
+**Hidden menu**:
+The options and the favourite the agent would have offered for a **Clean question**, written to the **Decision log** before the question is put and never shown unless the user asks for options.
+
+**Decision log**:
+The JSONL file where `clean-grill` records every question with its menu and how the user's answer relates to it. The `decision-log` skill owns its schema.
+
 ## Relationships
 
 - An **Issue tracker** holds many **Issues**

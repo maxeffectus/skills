@@ -1,0 +1,5 @@
+interface:
+  display_name: "Clean Grill"
+  short_description: "Grill with clean questions and log every decision"
+policy:
+  allow_implicit_invocation: false

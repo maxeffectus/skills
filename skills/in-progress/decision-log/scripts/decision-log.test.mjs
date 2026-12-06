@@ -1,0 +1,210 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const script = fileURLToPath(new URL("./decision-log.mjs", import.meta.url));
+
+test("ask appends the hidden menu to the log routed by the remote", () => {
+  const world = makeWorld({ remote: "https://github.com/someone/app.git" });
+
+  const result = world.run("ask", {
+    mode: "clean",
+    decision: "Where retries live, because the client and the queue both retry",
+    question: "And what would you like to have happen when a send fails?",
+    options: ["client retries", "queue retries"],
+    favourite: "queue retries",
+  });
+
+  assert.equal(result.status, 0, result.stderr);
+  const [entry] = world.entries(world.personalLog);
+  assert.equal(entry.event, "ask");
+  assert.equal(entry.id, result.stdout.trim());
+  assert.equal(entry.project, "https://github.com/someone/app.git");
+  assert.equal(entry.mode, "clean");
+  assert.deepEqual(entry.options, ["client retries", "queue retries"]);
+  assert.equal(entry.favourite, "queue retries");
+});
+
+test("a session in a work repository writes to the work log, not the personal one", () => {
+  const world = makeWorld({ remote: "git@gitlab.work.example:team/service.git" });
+
+  const result = world.run("ask", menuAsk());
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(world.entries(world.workLog).length, 1);
+  assert.equal(existsSync(world.personalLog), false);
+});
+
+test("a work repository whose log is not chosen yet is refused, and nothing is written", () => {
+  const world = makeWorld({ remote: "git@gitlab.work.example:team/service.git", workLogChosen: false });
+
+  const result = world.run("ask", menuAsk());
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /gitlab\.work\.example/);
+  assert.equal(existsSync(world.personalLog), false);
+});
+
+test("a missing routes.json is refused with its path, and nothing is written", () => {
+  const world = makeWorld({ remote: null });
+  rmSync(world.routesFile);
+
+  const result = world.run("ask", menuAsk());
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /^No routes\.json at /);
+  assert.equal(existsSync(world.personalLog), false);
+});
+
+test("a project that no route matches is refused, and nothing is written", () => {
+  const world = makeWorld({ remote: "https://github.com/someone/app.git" });
+  writeFileSync(world.routesFile, JSON.stringify({ routes: [{ remote: "gitlab.work.example", log: world.workLog }] }));
+
+  const result = world.run("ask", menuAsk());
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /github\.com\/someone\/app\.git/);
+  assert.equal(existsSync(world.workLog), false);
+});
+
+test("a repository without a remote is known by its path and goes to the personal log", () => {
+  const world = makeWorld({ remote: null });
+
+  const result = world.run("ask", menuAsk());
+
+  assert.equal(result.status, 0, result.stderr);
+  const [entry] = world.entries(world.personalLog);
+  assert.equal(realpathSync(entry.project), realpathSync(world.repo));
+});
+
+test("ask refuses a favourite that is not one of the options", () => {
+  const world = makeWorld({ remote: null });
+
+  const result = world.run("ask", { ...menuAsk(), favourite: "MongoDB" });
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /favourite/);
+  assert.equal(existsSync(world.personalLog), false);
+});
+
+test("ask refuses a mode other than clean or menu", () => {
+  const world = makeWorld({ remote: null });
+
+  const result = world.run("ask", { ...menuAsk(), mode: "open" });
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /mode/);
+  assert.equal(existsSync(world.personalLog), false);
+});
+
+test("answer records how the user's decision relates to the hidden menu", () => {
+  const world = makeWorld({ remote: null });
+  const id = world.run("ask", menuAsk()).stdout.trim();
+
+  const result = world.run("answer", {
+    id,
+    answer: "No database: keep state in files",
+    match: "outside",
+    menu_revealed: true,
+  });
+
+  assert.equal(result.status, 0, result.stderr);
+  const [, entry] = world.entries(world.personalLog);
+  assert.equal(entry.event, "answer");
+  assert.equal(entry.id, id);
+  assert.equal(entry.answer, "No database: keep state in files");
+  assert.equal(entry.match, "outside");
+  assert.equal(entry.menu_revealed, true);
+});
+
+test("answer refuses an id that was never asked", () => {
+  const world = makeWorld({ remote: null });
+  world.run("ask", menuAsk());
+
+  const result = world.run("answer", { id: "nope", answer: "Postgres", match: "favourite" });
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /nope/);
+  assert.equal(world.entries(world.personalLog).length, 1);
+});
+
+test("answer refuses a match outside favourite, option or outside", () => {
+  const world = makeWorld({ remote: null });
+  const id = world.run("ask", menuAsk()).stdout.trim();
+
+  const result = world.run("answer", { id, answer: "Postgres", match: "close" });
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /match/);
+  assert.equal(world.entries(world.personalLog).length, 1);
+});
+
+
+
+
+
+function menuAsk() {
+  return {
+    mode: "menu",
+    decision: "Which database, because the service needs durable state",
+    question: "Which database should the service use?",
+    options: ["Postgres", "SQLite"],
+    favourite: "Postgres",
+  };
+}
+
+function makeWorld({ remote, workLogChosen = true }) {
+  const root = mkdtempSync(join(tmpdir(), "clean-grill-"));
+  const home = join(root, "home");
+  const repo = join(root, "repo");
+  const personalLog = join(root, "logs", "personal.jsonl");
+  const workLog = join(root, "logs", "work.jsonl");
+  const routesFile = join(home, ".config", "decision-log", "routes.json");
+  mkdirSync(dirname(routesFile), { recursive: true });
+  writeFileSync(
+    routesFile,
+    JSON.stringify({
+      routes: [
+        { remote: "gitlab.work.example", log: workLogChosen ? workLog : null },
+        { remote: "", log: personalLog },
+      ],
+    }),
+  );
+  makeRepo(repo, remote);
+
+  return {
+    repo,
+    routesFile,
+    personalLog,
+    workLog,
+    run(command, payload, cwd = repo) {
+      return spawnSync(process.execPath, [script, command], {
+        cwd,
+        input: payload === undefined ? "" : JSON.stringify(payload),
+        encoding: "utf8",
+        env: { ...process.env, HOME: home, USERPROFILE: home },
+      });
+    },
+    entries(log) {
+      return readFileSync(log, "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => JSON.parse(line));
+    },
+  };
+}
+
+function makeRepo(dir, remote) {
+  mkdirSync(dir, { recursive: true });
+  git(dir, "init", "-q");
+  if (remote) git(dir, "remote", "add", "origin", remote);
+}
+
+function git(cwd, ...args) {
+  const result = spawnSync("git", args, { cwd, encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+}

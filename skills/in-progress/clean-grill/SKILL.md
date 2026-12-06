@@ -1,0 +1,50 @@
+---
+name: clean-grill
+description: Grill a design and write its docs, asking clean questions where only you hold the answer, and log every decision against the agent's hidden menu.
+disable-model-invocation: true
+---
+
+Call the Skill tool three times, for "grilling", "domain-modeling" and "decision-log". Run the grilling session with the changes below. Where they differ from `grilling`, these win.
+
+## Where the answer lives
+
+Before you put a frontier question, decide where its answer lives:
+
+- **Only in the user's head**: what they want, what should happen, how their model of the problem is built. Ask a **clean question**.
+- **Among known, enumerable alternatives**: a library, a format, a name from a fixed set. Ask a **menu question**, the `grilling` way, with your recommended answer. Menu questions still go in rounds.
+
+## Clean questions
+
+A clean question takes a turn of its own. It has two parts:
+
+1. One neutral sentence that names the decision and the fact that forces it, and nothing more.
+2. One question from the Clean Language canon, built from the user's own words.
+
+For a decision the user has not put into words yet, ask "And what would you like to have happen?", with their own name for the thing where they have one. From then on, take each question from the canon, with `[X]` and `[Y]` filled by the user's exact words:
+
+- And is there anything else about [X]?
+- And what kind of [X] is that [X]?
+- And where is [X]? / And whereabouts?
+- And does [X] have a size or a shape?
+- And that's [X] like what?
+- And is there a relationship between [X] and [Y]?
+- And when [X], what happens to [Y]?
+- And then what happens? / And what happens next?
+- And what happens just before [X]?
+- And where could [X] come from?
+- And how do you know [X]?
+- And what needs to happen for [X]?
+- And can [X]?
+
+You may lead in by repeating the user's words back ("And [X]... and when [X], ..."). Your own ideas live in the hidden menu, so everything you say aloud is the user's words or the canon. Keep asking until the user names a decision. That decision, in their words, is the answer.
+
+When the user asks for options, show the hidden menu the way a menu question would. That answer is logged with `menu_revealed: true`.
+
+## Logging
+
+Every frontier question, clean or menu, goes into the decision log:
+
+1. Before you put the question, log it with `ask`. For a clean question, its options and favourite are the hidden menu.
+2. When the user names a decision, log it with `answer`.
+
+The session ends where `grilling` says it does, and only once every question you logged has its answer logged.
