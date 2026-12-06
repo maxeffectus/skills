@@ -143,9 +143,63 @@ test("answer refuses a match outside favourite, option or outside", () => {
   assert.equal(world.entries(world.personalLog).length, 1);
 });
 
+test("open lists this project's answered decisions that no audit has marked yet", () => {
+  const world = makeWorld({ remote: "https://github.com/someone/app.git" });
+  const other = world.addRepo("https://github.com/someone/other.git");
+  const answered = world.run("ask", menuAsk()).stdout.trim();
+  world.run("answer", { id: answered, answer: "Postgres", match: "favourite" });
+  world.run("ask", menuAsk());
+  const elsewhere = world.run("ask", menuAsk(), other).stdout.trim();
+  world.run("answer", { id: elsewhere, answer: "SQLite", match: "option" }, other);
 
+  const result = world.run("open");
 
+  assert.equal(result.status, 0, result.stderr);
+  const open = JSON.parse(result.stdout);
+  assert.equal(open.length, 1);
+  assert.equal(open[0].id, answered);
+  assert.equal(open[0].decision, menuAsk().decision);
+  assert.equal(open[0].answer, "Postgres");
+});
 
+test("audit marks a decision kept, changed or dropped, and it leaves the open list", () => {
+  const world = makeWorld({ remote: null });
+  const id = world.run("ask", menuAsk()).stdout.trim();
+  world.run("answer", { id, answer: "Postgres", match: "favourite" });
+
+  const result = world.run("audit", { id, status: "changed", note: "Moved to SQLite for the embedded build" });
+
+  assert.equal(result.status, 0, result.stderr);
+  const entry = world.entries(world.personalLog).at(-1);
+  assert.equal(entry.event, "audit");
+  assert.equal(entry.id, id);
+  assert.equal(entry.status, "changed");
+  assert.equal(entry.note, "Moved to SQLite for the embedded build");
+  assert.deepEqual(JSON.parse(world.run("open").stdout), []);
+});
+
+test("audit refuses a status other than kept, changed or dropped", () => {
+  const world = makeWorld({ remote: null });
+  const id = world.run("ask", menuAsk()).stdout.trim();
+  world.run("answer", { id, answer: "Postgres", match: "favourite" });
+
+  const result = world.run("audit", { id, status: "done", note: "" });
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /status/);
+  assert.equal(world.entries(world.personalLog).length, 2);
+});
+
+test("audit refuses a decision that has no answer yet", () => {
+  const world = makeWorld({ remote: null });
+  const id = world.run("ask", menuAsk()).stdout.trim();
+
+  const result = world.run("audit", { id, status: "kept", note: "" });
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, new RegExp(id));
+  assert.equal(world.entries(world.personalLog).length, 1);
+});
 
 function menuAsk() {
   return {
@@ -181,6 +235,11 @@ function makeWorld({ remote, workLogChosen = true }) {
     routesFile,
     personalLog,
     workLog,
+    addRepo(otherRemote) {
+      const other = mkdtempSync(join(root, "repo-"));
+      makeRepo(other, otherRemote);
+      return other;
+    },
     run(command, payload, cwd = repo) {
       return spawnSync(process.execPath, [script, command], {
         cwd,

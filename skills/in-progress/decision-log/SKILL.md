@@ -1,9 +1,9 @@
 ---
 name: decision-log
-description: Record the clean-grill decision log. Use when clean-grill has a question or an answer to log.
+description: Record and read the clean-grill decision log. Use when clean-grill or clean-grill-audit has a question, an answer or an audit to log.
 ---
 
-The **decision log** is a JSONL file that records, for every grilling question, the menu the agent had in mind and how the user's answer relates to it. `scripts/decision-log.mjs` in this skill's directory is the only writer, so every entry has the same schema.
+The **decision log** is a JSONL file that records, for every grilling question, the menu the agent had in mind and how the user's answer relates to it, and later whether the decision held up. `scripts/decision-log.mjs` in this skill's directory is the only writer, so every entry has the same schema.
 
 Run it from the project the decisions belong to, with a JSON payload on stdin:
 
@@ -24,6 +24,10 @@ EOF
   - `answer`: the decision in the user's words.
   - `match`: `favourite` (the answer is your favourite), `option` (another option of the menu) or `outside` (none of them).
   - `menu_revealed`: `true` when the user asked for options and you showed the hidden menu before they answered.
+- **`open`**, no payload. Prints, as a JSON array, this project's answered decisions that no audit has marked yet, each with its question, menu and answer.
+- **`audit`**, `{ "id", "status", "note" }`. Records whether an answered decision held up in implementation.
+  - `status`: `kept`, `changed` or `dropped`.
+  - `note`: what was built instead, or why it was dropped, citing the evidence.
 
 ## Where the log lives
 

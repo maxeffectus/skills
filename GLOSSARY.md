@@ -28,7 +28,7 @@ A question that offers a choice among known, enumerable alternatives, with the a
 The options and the favourite the agent would have offered for a **Clean question**, written to the **Decision log** before the question is put and never shown unless the user asks for options.
 
 **Decision log**:
-The JSONL file where `clean-grill` records every question with its menu and how the user's answer relates to it. The `decision-log` skill owns its schema.
+The JSONL file where `clean-grill` records every question with its menu and how the user's answer relates to it, and where `clean-grill-audit` records whether each decision was kept, changed or dropped. The `decision-log` skill owns its schema.
 
 ## Relationships
 

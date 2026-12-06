@@ -7,7 +7,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
-const commands = { ask, answer };
+const commands = { ask, answer, open, audit };
 
 const command = commands[process.argv[2]];
 if (!command) fail(`usage: decision-log.mjs <${Object.keys(commands).join("|")}> < payload.json`);
@@ -29,7 +29,21 @@ function answer(payload) {
   append({ event: "answer", menu_revealed: false, ...payload });
 }
 
+function open() {
+  const projectEntries = entries();
+  const audited = new Set(projectEntries.filter((entry) => entry.event === "audit").map((entry) => entry.id));
+  const asked = new Map(projectEntries.filter((entry) => entry.event === "ask").map((entry) => [entry.id, entry]));
+  const decisions = projectEntries
+    .filter((entry) => entry.event === "answer" && !audited.has(entry.id))
+    .map((entry) => ({ ...asked.get(entry.id), ...entry, event: undefined }));
+  console.log(JSON.stringify(decisions, null, 2));
+}
 
+function audit(payload) {
+  requireEntry("answer", payload.id);
+  requireOneOf("status", payload.status, ["kept", "changed", "dropped"]);
+  append({ event: "audit", ...payload });
+}
 
 function requireEntry(event, id) {
   if (!entries().some((entry) => entry.event === event && entry.id === id)) {

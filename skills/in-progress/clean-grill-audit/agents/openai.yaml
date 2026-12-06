@@ -1,0 +1,5 @@
+interface:
+  display_name: "Clean Grill Audit"
+  short_description: "Mark logged decisions kept, changed or dropped"
+policy:
+  allow_implicit_invocation: false

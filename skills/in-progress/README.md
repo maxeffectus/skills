@@ -18,4 +18,5 @@ npx skills@latest add mattpocock/skills --skill=<name>
 - **[chief-of-staff](./chief-of-staff/SKILL.md)**: Delegate the work to fresh subagents and remember what it taught you in a dated wiki, so the next session picks up the thread. User-invoked.
 - **[perfect-docs](./perfect-docs/SKILL.md)**: The target state for a library's docs site: quick starts, Learn, Guides and Reference, one home per fact, concepts in learning-graph order, every code example checked against the source, every export covered, rigorous cross-links and redirects.
 - **[clean-grill](./clean-grill/SKILL.md)**: Grill a design and write its docs, asking clean questions where only you hold the answer, and log every decision against the agent's hidden menu. User-invoked.
-- **[decision-log](./decision-log/SKILL.md)**: Record the clean-grill decision log: every question with the agent's menu, and how the user's answer relates to it.
+- **[decision-log](./decision-log/SKILL.md)**: Record and read the clean-grill decision log: every question with the agent's menu, how the user's answer relates to it, and whether the decision held up.
+- **[clean-grill-audit](./clean-grill-audit/SKILL.md)**: After implementation, check a project's open clean-grill decisions against the code, spec and ADRs, and mark each kept, changed or dropped. User-invoked.
