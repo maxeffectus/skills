@@ -13,7 +13,7 @@ const command = commands[process.argv[2]];
 if (!command) fail(`usage: decision-log.mjs <${Object.keys(commands).join("|")}> < payload.json`);
 const project = currentProject();
 const log = routeLog();
-command(readPayload());
+command(command === open ? undefined : readPayload());
 
 function ask(payload) {
   requireOneOf("mode", payload.mode, ["clean", "menu"]);

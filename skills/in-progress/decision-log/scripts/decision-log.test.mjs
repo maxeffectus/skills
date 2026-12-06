@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -175,6 +176,18 @@ test("open shows only the latest answer to a decision answered twice", () => {
   assert.equal(open[0].match, "option");
 });
 
+test("open runs without a payload, even when stdin stays open", async () => {
+  const world = makeWorld({ remote: null });
+  const child = spawn(process.execPath, [script, "open"], { cwd: world.repo, env: world.env });
+  const timer = setTimeout(() => child.kill(), 5000);
+
+  const [code] = await once(child, "exit");
+
+  clearTimeout(timer);
+  child.stdin.destroy();
+  assert.equal(code, 0);
+});
+
 test("void marks a question invalid with its reason, and it leaves the open list", () => {
   const world = makeWorld({ remote: null });
   const id = world.run("ask", menuAsk()).stdout.trim();
@@ -279,12 +292,13 @@ function makeWorld({ remote, workLogChosen = true }) {
       makeRepo(other, otherRemote);
       return other;
     },
+    env: { ...process.env, HOME: home, USERPROFILE: home },
     run(command, payload, cwd = repo) {
       return spawnSync(process.execPath, [script, command], {
         cwd,
         input: payload === undefined ? "" : JSON.stringify(payload),
         encoding: "utf8",
-        env: { ...process.env, HOME: home, USERPROFILE: home },
+        env: this.env,
       });
     },
     entries(log) {
