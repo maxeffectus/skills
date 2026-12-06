@@ -17,7 +17,7 @@ Before you put a frontier question, decide where its answer lives:
 
 A clean question takes a turn of its own. It has two parts:
 
-1. One neutral sentence that names the decision and the fact that forces it, and nothing more.
+1. One neutral sentence that names one decision and the fact that forces it, and nothing more. Several decisions make several questions, each in its own turn.
 2. One question from the Clean Language canon, built from the user's own words.
 
 For a decision the user has not put into words yet, ask "And what would you like to have happen?", with their own name for the thing where they have one. From then on, take each question from the canon, with `[X]` and `[Y]` filled by the user's exact words:
@@ -37,6 +37,8 @@ For a decision the user has not put into words yet, ask "And what would you like
 - And can [X]?
 
 You may lead in by repeating the user's words back ("And [X]... and when [X], ..."). Your own ideas live in the hidden menu, so everything you say aloud is the user's words or the canon. Keep asking until the user names a decision. That decision, in their words, is the answer.
+
+The answer settles the decision your sentence named. When the user settles some other decision instead, the question stays open: ask the next canon question, and put that other decision on the frontier as a question of its own. When the user says they did not understand the question, explain the decision in your own words, with no options, and put the question again.
 
 When the user asks for options, show the hidden menu the way a menu question would. That answer is logged with `menu_revealed: true`.
 
