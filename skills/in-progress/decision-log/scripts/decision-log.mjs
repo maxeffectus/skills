@@ -33,8 +33,9 @@ function open() {
   const projectEntries = entries();
   const audited = new Set(projectEntries.filter((entry) => entry.event === "audit").map((entry) => entry.id));
   const asked = new Map(projectEntries.filter((entry) => entry.event === "ask").map((entry) => [entry.id, entry]));
-  const decisions = projectEntries
-    .filter((entry) => entry.event === "answer" && !audited.has(entry.id))
+  const latestAnswers = new Map(projectEntries.filter((entry) => entry.event === "answer").map((entry) => [entry.id, entry]));
+  const decisions = [...latestAnswers.values()]
+    .filter((entry) => !audited.has(entry.id))
     .map((entry) => ({ ...asked.get(entry.id), ...entry, event: undefined }));
   console.log(JSON.stringify(decisions, null, 2));
 }

@@ -162,6 +162,19 @@ test("open lists this project's answered decisions that no audit has marked yet"
   assert.equal(open[0].answer, "Postgres");
 });
 
+test("open shows only the latest answer to a decision answered twice", () => {
+  const world = makeWorld({ remote: null });
+  const id = world.run("ask", menuAsk()).stdout.trim();
+  world.run("answer", { id, answer: "Postgres", match: "favourite" });
+  world.run("answer", { id, answer: "SQLite", match: "option" });
+
+  const open = JSON.parse(world.run("open").stdout);
+
+  assert.equal(open.length, 1);
+  assert.equal(open[0].answer, "SQLite");
+  assert.equal(open[0].match, "option");
+});
+
 test("audit marks a decision kept, changed or dropped, and it leaves the open list", () => {
   const world = makeWorld({ remote: null });
   const id = world.run("ask", menuAsk()).stdout.trim();

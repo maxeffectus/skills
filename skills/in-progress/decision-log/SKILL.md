@@ -20,7 +20,7 @@ EOF
   - `decision`: one sentence naming the decision and the fact that forces it.
   - `question`: the question as you put it to the user.
   - `options` and `favourite`: the menu, and the option you recommend. For a clean question this is the **hidden menu**. Run `ask` before you put the question, so the menu is written before you hear the answer.
-- **`answer`**, `{ "id", "answer", "match", "menu_revealed" }`. Run it when the user names a decision.
+- **`answer`**, `{ "id", "answer", "match", "menu_revealed" }`. Run it when the user names a decision. To correct an answer, run it again with the same `id`: the latest answer counts.
   - `answer`: the decision in the user's words.
   - `match`: `favourite` (the answer is your favourite), `option` (another option of the menu) or `outside` (none of them).
   - `menu_revealed`: `true` when the user asked for options and you showed the hidden menu before they answered.
