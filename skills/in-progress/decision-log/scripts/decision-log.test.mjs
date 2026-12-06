@@ -175,6 +175,32 @@ test("open shows only the latest answer to a decision answered twice", () => {
   assert.equal(open[0].match, "option");
 });
 
+test("void marks a question invalid with its reason, and it leaves the open list", () => {
+  const world = makeWorld({ remote: null });
+  const id = world.run("ask", menuAsk()).stdout.trim();
+  world.run("answer", { id, answer: "Postgres", match: "favourite" });
+
+  const result = world.run("void", { id, reason: "Menu logged after the answer" });
+
+  assert.equal(result.status, 0, result.stderr);
+  const entry = world.entries(world.personalLog).at(-1);
+  assert.equal(entry.event, "void");
+  assert.equal(entry.id, id);
+  assert.equal(entry.reason, "Menu logged after the answer");
+  assert.deepEqual(JSON.parse(world.run("open").stdout), []);
+});
+
+test("void refuses an id that was never asked", () => {
+  const world = makeWorld({ remote: null });
+  world.run("ask", menuAsk());
+
+  const result = world.run("void", { id: "nope", reason: "" });
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /nope/);
+  assert.equal(world.entries(world.personalLog).length, 1);
+});
+
 test("audit marks a decision kept, changed or dropped, and it leaves the open list", () => {
   const world = makeWorld({ remote: null });
   const id = world.run("ask", menuAsk()).stdout.trim();

@@ -28,6 +28,8 @@ EOF
 - **`audit`**, `{ "id", "status", "note" }`. Records whether an answered decision held up in implementation.
   - `status`: `kept`, `changed` or `dropped`.
   - `note`: what was built instead, or why it was dropped, citing the evidence.
+- **`void`**, `{ "id", "reason" }`. Takes a question out of the experiment: its menu was logged after the answer, or another question already holds its decision. It leaves the `open` list.
+  - `reason`: which of the two, and the other question's `id` where there is one.
 
 ## Where the log lives
 
