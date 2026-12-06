@@ -13,6 +13,8 @@ node <this skill's directory>/scripts/decision-log.mjs <command> <<'EOF'
 EOF
 ```
 
+Write every text field in English, whatever language the session runs in. Translate the user's words faithfully, keeping their terms and names as they said them.
+
 ## Commands
 
 - **`ask`**, `{ "mode", "decision", "question", "options", "favourite" }`. Prints the decision's `id`.
