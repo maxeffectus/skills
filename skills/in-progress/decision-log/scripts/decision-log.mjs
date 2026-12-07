@@ -27,6 +27,7 @@ function answer(payload) {
   requireEntry("ask", payload.id);
   requireOneOf("match", payload.match, ["favourite", "option", "outside"]);
   append({ event: "answer", menu_revealed: false, ...payload });
+  console.log(`answered ${payload.id}: ${payload.match}`);
 }
 
 function open() {
@@ -44,11 +45,13 @@ function audit(payload) {
   requireEntry("answer", payload.id);
   requireOneOf("status", payload.status, ["kept", "changed", "dropped"]);
   append({ event: "audit", ...payload });
+  console.log(`audited ${payload.id}: ${payload.status}`);
 }
 
 function voidQuestion(payload) {
   requireEntry("ask", payload.id);
   append({ event: "void", ...payload });
+  console.log(`voided ${payload.id}`);
 }
 
 function requireEntry(event, id) {

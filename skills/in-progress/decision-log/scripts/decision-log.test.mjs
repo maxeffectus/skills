@@ -122,6 +122,15 @@ test("answer records how the user's decision relates to the hidden menu", () => 
   assert.equal(entry.menu_revealed, true);
 });
 
+test("answer confirms the decision and match it wrote", () => {
+  const world = makeWorld({ remote: null });
+  const id = world.run("ask", menuAsk()).stdout.trim();
+
+  const result = world.run("answer", { id, answer: "Postgres", match: "favourite" });
+
+  assert.equal(result.stdout, `answered ${id}: favourite\n`);
+});
+
 test("answer refuses an id that was never asked", () => {
   const world = makeWorld({ remote: null });
   world.run("ask", menuAsk());
@@ -203,6 +212,15 @@ test("void marks a question invalid with its reason, and it leaves the open list
   assert.deepEqual(JSON.parse(world.run("open").stdout), []);
 });
 
+test("void confirms the question it took out", () => {
+  const world = makeWorld({ remote: null });
+  const id = world.run("ask", menuAsk()).stdout.trim();
+
+  const result = world.run("void", { id, reason: "Menu logged after the answer" });
+
+  assert.equal(result.stdout, `voided ${id}\n`);
+});
+
 test("void refuses an id that was never asked", () => {
   const world = makeWorld({ remote: null });
   world.run("ask", menuAsk());
@@ -228,6 +246,16 @@ test("audit marks a decision kept, changed or dropped, and it leaves the open li
   assert.equal(entry.status, "changed");
   assert.equal(entry.note, "Moved to SQLite for the embedded build");
   assert.deepEqual(JSON.parse(world.run("open").stdout), []);
+});
+
+test("audit confirms the decision and status it wrote", () => {
+  const world = makeWorld({ remote: null });
+  const id = world.run("ask", menuAsk()).stdout.trim();
+  world.run("answer", { id, answer: "Postgres", match: "favourite" });
+
+  const result = world.run("audit", { id, status: "kept", note: "schema.sql" });
+
+  assert.equal(result.stdout, `audited ${id}: kept\n`);
 });
 
 test("audit refuses a status other than kept, changed or dropped", () => {
