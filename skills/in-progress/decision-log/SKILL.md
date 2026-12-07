@@ -27,7 +27,7 @@ Write every text field in English, whatever language the session runs in. Transl
   - `match`: `favourite` (the answer is your favourite), `option` (another option of the menu) or `outside` (none of them).
   - `menu_revealed`: `true` when the user asked for options and you showed the hidden menu before they answered.
 - **`open`**, no payload. Prints, as a JSON array, this project's answered decisions that no audit has marked yet, each with its question, menu and answer.
-- **`audit`**, `{ "id", "status", "note" }`. Records whether an answered decision held up in implementation.
+- **`audit`**, `{ "id", "status", "note" }`. Records whether an answered decision held up in implementation. To correct an audit, run it again with the same `id`: the latest audit counts.
   - `status`: `kept`, `changed` or `dropped`.
   - `note`: what was built instead, or why it was dropped, citing the evidence.
 - **`void`**, `{ "id", "reason" }`. Takes a question out of the experiment: its menu was logged after the answer, or another question already holds its decision. It leaves the `open` list.
