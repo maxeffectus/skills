@@ -185,6 +185,32 @@ test("open shows only the latest answer to a decision answered twice", () => {
   assert.equal(open[0].match, "option");
 });
 
+test("a superseded decision leaves the open list once the decision that revisits it is answered", () => {
+  const world = makeWorld({ remote: null });
+  const earlier = world.run("ask", menuAsk()).stdout.trim();
+  world.run("answer", { id: earlier, answer: "Postgres", match: "favourite" });
+  const later = world.run("ask", { ...menuAsk(), supersedes: earlier }).stdout.trim();
+
+  const beforeAnswer = JSON.parse(world.run("open").stdout);
+  world.run("answer", { id: later, answer: "SQLite", match: "option" });
+  const afterAnswer = JSON.parse(world.run("open").stdout);
+
+  assert.deepEqual(beforeAnswer.map((decision) => decision.id), [earlier]);
+  assert.deepEqual(afterAnswer.map((decision) => decision.id), [later]);
+  assert.equal(afterAnswer[0].supersedes, earlier);
+});
+
+test("ask refuses to supersede a decision that has no answer, and nothing is written", () => {
+  const world = makeWorld({ remote: null });
+  const unanswered = world.run("ask", menuAsk()).stdout.trim();
+
+  const result = world.run("ask", { ...menuAsk(), supersedes: unanswered });
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, new RegExp(unanswered));
+  assert.equal(world.entries(world.personalLog).length, 1);
+});
+
 test("open runs without a payload, even when stdin stays open", async () => {
   const world = makeWorld({ remote: null });
   const child = spawn(process.execPath, [script, "open"], { cwd: world.repo, env: world.env });

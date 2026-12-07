@@ -17,16 +17,17 @@ Write every text field in English, whatever language the session runs in. Transl
 
 ## Commands
 
-- **`ask`**, `{ "mode", "decision", "question", "options", "favourite" }`. Prints the decision's `id`.
+- **`ask`**, `{ "mode", "decision", "question", "options", "favourite", "supersedes" }`. Prints the decision's `id`.
   - `mode`: `clean` for a clean question, `menu` for a menu question.
   - `decision`: one sentence naming the decision and the fact that forces it.
   - `question`: the question as you put it to the user.
   - `options` and `favourite`: the menu, and the option you recommend. For a clean question this is the **hidden menu**. Run `ask` before you put the question, so the menu is written before you hear the answer.
+  - `supersedes`: only for a question that revisits a decision already answered, its `id`. Once this question has its answer, the earlier decision leaves `open`: this one carries it.
 - **`answer`**, `{ "id", "answer", "match", "menu_revealed" }`. Run it when the user names a decision. To correct an answer, run it again with the same `id`: the latest answer counts.
   - `answer`: the decision in the user's words.
   - `match`: `favourite` (the answer is your favourite), `option` (another option of the menu) or `outside` (none of them).
   - `menu_revealed`: `true` when the user asked for options and you showed the hidden menu before they answered.
-- **`open`**, no payload. Prints, as a JSON array, this project's answered decisions that no audit has marked yet, each with its question, menu and answer.
+- **`open`**, no payload. Prints, as a JSON array, this project's answered decisions that no audit has marked and no answered decision supersedes, each with its question, menu and answer.
 - **`audit`**, `{ "id", "status", "note" }`. Records whether an answered decision held up in implementation. To correct an audit, run it again with the same `id`: the latest audit counts.
   - `status`: `kept`, `changed` or `dropped`.
   - `note`: what was built instead, or why it was dropped, citing the evidence.

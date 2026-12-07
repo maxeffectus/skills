@@ -18,6 +18,7 @@ command(command === open ? undefined : readPayload());
 function ask(payload) {
   requireOneOf("mode", payload.mode, ["clean", "menu"]);
   if (!payload.options?.includes(payload.favourite)) fail("favourite must be one of options");
+  if (payload.supersedes) requireEntry("answer", payload.supersedes);
   const id = randomUUID().slice(0, 8);
   append({ event: "ask", id, ...payload });
   console.log(id);
@@ -35,6 +36,9 @@ function open() {
   const closed = new Set(projectEntries.filter((entry) => ["audit", "void"].includes(entry.event)).map((entry) => entry.id));
   const asked = new Map(projectEntries.filter((entry) => entry.event === "ask").map((entry) => [entry.id, entry]));
   const latestAnswers = new Map(projectEntries.filter((entry) => entry.event === "answer").map((entry) => [entry.id, entry]));
+  for (const { id, supersedes } of asked.values()) {
+    if (supersedes && latestAnswers.has(id)) closed.add(supersedes);
+  }
   const decisions = [...latestAnswers.values()]
     .filter((entry) => !closed.has(entry.id))
     .map((entry) => ({ ...asked.get(entry.id), ...entry, event: undefined }));
