@@ -46,7 +46,7 @@ When the user asks for options, show the hidden menu the way a menu question wou
 
 Every frontier question, clean or menu, goes into the decision log:
 
-1. Before you put the question, log it with `ask`. For a clean question, its options and favourite are the hidden menu. The canon questions that follow it belong to the same `ask`.
+1. Before you put the question, log it with `ask`. For a clean question, its options and favourite are the hidden menu. The canon questions that follow it belong to the same `ask`. A question that revisits a decision already answered names that decision's `id` in `supersedes`.
 2. When the user names a decision, log it with `answer`.
 
 The session ends where `grilling` says it does, and only once every question you logged has its answer logged.
