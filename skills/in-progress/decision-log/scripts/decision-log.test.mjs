@@ -18,6 +18,7 @@ test("ask appends the hidden menu to the log routed by the remote", () => {
     question: "And what would you like to have happen when a send fails?",
     options: ["client retries", "queue retries"],
     favourite: "queue retries",
+    acceptable: ["queue retries"],
   });
 
   assert.equal(result.status, 0, result.stderr);
@@ -28,6 +29,38 @@ test("ask appends the hidden menu to the log routed by the remote", () => {
   assert.equal(entry.mode, "clean");
   assert.deepEqual(entry.options, ["client retries", "queue retries"]);
   assert.equal(entry.favourite, "queue retries");
+  assert.deepEqual(entry.acceptable, ["queue retries"]);
+});
+
+test("ask refuses a clean question whose options are not marked acceptable or not", () => {
+  const world = makeWorld({ remote: null });
+  const { acceptable, ...unmarked } = cleanAsk();
+
+  const result = world.run("ask", unmarked);
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /acceptable/);
+  assert.equal(existsSync(world.personalLog), false);
+});
+
+test("ask refuses an acceptable option that is not on the menu", () => {
+  const world = makeWorld({ remote: null });
+
+  const result = world.run("ask", { ...cleanAsk(), acceptable: ["queue retries", "no retries"] });
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /acceptable/);
+  assert.equal(existsSync(world.personalLog), false);
+});
+
+test("ask refuses a clean question whose favourite is not acceptable", () => {
+  const world = makeWorld({ remote: null });
+
+  const result = world.run("ask", { ...cleanAsk(), acceptable: ["client retries"] });
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /acceptable/);
+  assert.equal(existsSync(world.personalLog), false);
 });
 
 test("a session in a work repository writes to the work log, not the personal one", () => {
@@ -153,6 +186,73 @@ test("answer refuses a match outside favourite, option or outside", () => {
   assert.equal(world.entries(world.personalLog).length, 1);
 });
 
+test("omission records what an answer misses and what that risks", () => {
+  const world = makeWorld({ remote: null });
+  const id = world.run("ask", cleanAsk()).stdout.trim();
+  world.run("answer", { id, answer: "Both retry", match: "option" });
+
+  const result = world.run("omission", { id, missed: "Two retry loops multiply", risk: "A failed send goes out many times" });
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, `omission logged for ${id}\n`);
+  const entry = world.entries(world.personalLog).at(-1);
+  assert.equal(entry.event, "omission");
+  assert.equal(entry.id, id);
+  assert.equal(entry.missed, "Two retry loops multiply");
+  assert.equal(entry.risk, "A failed send goes out many times");
+});
+
+test("omission refuses a question that has no answer yet", () => {
+  const world = makeWorld({ remote: null });
+  const id = world.run("ask", cleanAsk()).stdout.trim();
+
+  const result = world.run("omission", { id, missed: "Two retry loops multiply", risk: "Duplicate sends" });
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, new RegExp(id));
+  assert.equal(world.entries(world.personalLog).length, 1);
+});
+
+test("omission refuses a menu question", () => {
+  const world = makeWorld({ remote: null });
+  const id = world.run("ask", menuAsk()).stdout.trim();
+  world.run("answer", { id, answer: "SQLite", match: "option" });
+
+  const result = world.run("omission", { id, missed: "Two writers", risk: "Lock errors" });
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /clean/);
+  assert.equal(world.entries(world.personalLog).length, 2);
+});
+
+test("omission refuses an entry that does not say both what is missed and what it risks", () => {
+  const world = makeWorld({ remote: null });
+  const id = world.run("ask", cleanAsk()).stdout.trim();
+  world.run("answer", { id, answer: "Both retry", match: "option" });
+
+  const noRisk = world.run("omission", { id, missed: "Two retry loops multiply" });
+  const noMissed = world.run("omission", { id, risk: "Duplicate sends" });
+
+  assert.notEqual(noRisk.status, 0);
+  assert.match(noRisk.stderr, /risk/);
+  assert.notEqual(noMissed.status, 0);
+  assert.match(noMissed.stderr, /missed/);
+  assert.equal(world.entries(world.personalLog).length, 2);
+});
+
+test("every entry carries the skill version, and a payload cannot set it", () => {
+  const world = makeWorld({ remote: null });
+  const id = world.run("ask", { ...cleanAsk(), version: 1 }).stdout.trim();
+  world.run("answer", { id, answer: "Both retry", match: "option", version: 1 });
+  world.run("omission", { id, missed: "Two retry loops multiply", risk: "Duplicate sends", version: 1 });
+  world.run("audit", { id, status: "kept", note: "schema.sql", version: 1 });
+  world.run("void", { id, reason: "Menu logged after the answer", version: 1 });
+
+  const versions = world.entries(world.personalLog).map((entry) => entry.version);
+
+  assert.deepEqual(versions, [2, 2, 2, 2, 2]);
+});
+
 test("open lists this project's answered decisions that no audit has marked yet", () => {
   const world = makeWorld({ remote: "https://github.com/someone/app.git" });
   const other = world.addRepo("https://github.com/someone/other.git");
@@ -183,6 +283,43 @@ test("open shows only the latest answer to a decision answered twice", () => {
   assert.equal(open.length, 1);
   assert.equal(open[0].answer, "SQLite");
   assert.equal(open[0].match, "option");
+});
+
+test("after an omission the log keeps the first answer, and open shows the last one", () => {
+  const world = makeWorld({ remote: null });
+  const id = world.run("ask", cleanAsk()).stdout.trim();
+  world.run("answer", { id, answer: "Both retry", match: "option" });
+  world.run("omission", { id, missed: "Two retry loops multiply", risk: "Duplicate sends" });
+  world.run("answer", { id, answer: "Only the queue retries", match: "favourite" });
+
+  const open = JSON.parse(world.run("open").stdout);
+
+  assert.deepEqual(open.map((decision) => decision.answer), ["Only the queue retries"]);
+  assert.deepEqual(
+    world.entries(world.personalLog).map((entry) => entry.answer ?? entry.missed ?? entry.event),
+    ["ask", "Both retry", "Two retry loops multiply", "Only the queue retries"],
+  );
+});
+
+test("entries written before version 2 can still be opened and audited", () => {
+  const world = makeWorld({ remote: "https://github.com/someone/app.git" });
+  const { acceptable, ...ask } = cleanAsk();
+  const old = { id: "0ld0ld00", ts: "2026-12-10T10:00:00.000Z", project: "https://github.com/someone/app.git" };
+  mkdirSync(dirname(world.personalLog), { recursive: true });
+  writeFileSync(
+    world.personalLog,
+    [
+      { event: "ask", ...ask, ...old },
+      { event: "answer", menu_revealed: false, answer: "Both retry", match: "option", ...old },
+    ].map((entry) => JSON.stringify(entry) + "\n").join(""),
+  );
+
+  const open = JSON.parse(world.run("open").stdout);
+  const audit = world.run("audit", { id: old.id, status: "kept", note: "queue.ts" });
+
+  assert.deepEqual(open.map((decision) => decision.answer), ["Both retry"]);
+  assert.equal(audit.status, 0, audit.stderr);
+  assert.deepEqual(JSON.parse(world.run("open").stdout), []);
 });
 
 test("a superseded decision leaves the open list once the decision that revisits it is answered", () => {
@@ -314,6 +451,17 @@ function menuAsk() {
     question: "Which database should the service use?",
     options: ["Postgres", "SQLite"],
     favourite: "Postgres",
+  };
+}
+
+function cleanAsk() {
+  return {
+    mode: "clean",
+    decision: "Where retries live, because the client and the queue both retry",
+    question: "And what would you like to have happen when a send fails?",
+    options: ["client retries", "queue retries", "both retry"],
+    favourite: "queue retries",
+    acceptable: ["queue retries", "client retries"],
   };
 }
 
