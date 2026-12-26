@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 Call the Skill tool with "decision-log". Then audit the decisions that `clean-grill` logged for the current project. The judgement is yours, from the project's artifacts: the user only runs the command.
 
-1. Run `open`. It prints this project's answered decisions that no audit has marked yet, each with its `decision`, `question`, `answer`, hidden menu and `id`.
+1. Run `open`. It prints this project's answered decisions that no audit has marked yet, each with its `decision`, `question`, last `answer`, hidden menu and `id`.
 2. For each decision, find what was built: the code, the spec or issue, the ADRs, `GLOSSARY.md`, the commits since the decision's `ts`. Give it a status:
    - **kept**: what was built does what the answer says.
    - **changed**: the decision was carried out differently. Say how, and why where the artifacts show it.
