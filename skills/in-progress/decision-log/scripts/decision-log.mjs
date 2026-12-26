@@ -7,7 +7,13 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
-const commands = { ask, answer, open, audit, void: voidQuestion };
+// The version of the clean-grill skills, written into every entry so that
+// answers given under different rules can be told apart. Raise it whenever a
+// change to clean-grill, decision-log or clean-grill-audit changes what gets
+// asked or logged. Entries without a version come from before version 2.
+const version = 2;
+
+const commands = { ask, answer, omission, open, audit, void: voidQuestion };
 
 const command = commands[process.argv[2]];
 if (!command) fail(`usage: decision-log.mjs <${Object.keys(commands).join("|")}> < payload.json`);
@@ -18,6 +24,7 @@ command(command === open ? undefined : readPayload());
 function ask(payload) {
   requireOneOf("mode", payload.mode, ["clean", "menu"]);
   if (!payload.options?.includes(payload.favourite)) fail("favourite must be one of options");
+  if (payload.mode === "clean") requireAcceptable(payload);
   if (payload.supersedes) requireEntry("answer", payload.supersedes);
   const id = randomUUID().slice(0, 8);
   append({ event: "ask", id, ...payload });
@@ -29,6 +36,15 @@ function answer(payload) {
   requireOneOf("match", payload.match, ["favourite", "option", "outside"]);
   append({ event: "answer", menu_revealed: false, ...payload });
   console.log(`answered ${payload.id}: ${payload.match}`);
+}
+
+function omission(payload) {
+  requireEntry("answer", payload.id);
+  if (requireEntry("ask", payload.id).mode !== "clean") fail(`only a clean question takes an omission; ${payload.id} is a menu question`);
+  requireText("missed", payload.missed);
+  requireText("risk", payload.risk);
+  append({ event: "omission", ...payload });
+  console.log(`omission logged for ${payload.id}`);
 }
 
 function open() {
@@ -59,9 +75,16 @@ function voidQuestion(payload) {
 }
 
 function requireEntry(event, id) {
-  if (!entries().some((entry) => entry.event === event && entry.id === id)) {
-    fail(`no ${event} with id ${JSON.stringify(id)} for this project in ${log}`);
+  const found = entries().find((entry) => entry.event === event && entry.id === id);
+  if (!found) fail(`no ${event} with id ${JSON.stringify(id)} for this project in ${log}`);
+  return found;
+}
+
+function requireAcceptable({ options, favourite, acceptable }) {
+  if (!Array.isArray(acceptable) || !acceptable.every((option) => options.includes(option))) {
+    fail(`acceptable must list the options of a clean question that need no discussion; got ${JSON.stringify(acceptable)}`);
   }
+  if (!acceptable.includes(favourite)) fail("the favourite must be acceptable");
 }
 
 function requireOneOf(field, value, allowed) {
@@ -70,9 +93,13 @@ function requireOneOf(field, value, allowed) {
   }
 }
 
+function requireText(field, value) {
+  if (typeof value !== "string" || !value.trim()) fail(`${field} must say something; got ${JSON.stringify(value)}`);
+}
+
 function append(entry) {
   mkdirSync(dirname(log), { recursive: true });
-  appendFileSync(log, JSON.stringify({ ...entry, ts: new Date().toISOString(), project }) + "\n");
+  appendFileSync(log, JSON.stringify({ ...entry, version, ts: new Date().toISOString(), project }) + "\n");
 }
 
 function entries() {

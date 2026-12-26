@@ -27,8 +27,14 @@ A question that offers a choice among known, enumerable alternatives, with the a
 **Hidden menu**:
 The options and the favourite the agent would have offered for a **Clean question**, written to the **Decision log** before the question is put and never shown unless the user asks for options.
 
+**Acceptable option**:
+An option of a **Hidden menu** that the agent would accept without discussion, marked before the question is put. The favourite is always one.
+
+**Omission**:
+Something the user's answer to a **Clean question** misses, together with what that risks.
+
 **Decision log**:
-The JSONL file where `clean-grill` records every question with its menu and how the user's answer relates to it, and where `clean-grill-audit` records whether each decision was kept, changed or dropped. The `decision-log` skill owns its schema.
+The JSONL file where `clean-grill` records every question with its menu, how the user's answer relates to it and each **Omission** discussed, and where `clean-grill-audit` records whether each decision was kept, changed or dropped. The `decision-log` skill owns its schema.
 
 ## Relationships
 
